@@ -1,3 +1,4 @@
+#import "Language.h"
 #import <AppKit/AppKit.h>
 #import "Monitor.h"
 #import "BuiltinDisplay.h"
@@ -53,7 +54,7 @@ static NSImage *projectorImage(void) {
         return YES;
     }];
     image.template = YES;
-    [image setAccessibilityDescription:@"Проектор"];
+    [image setAccessibilityDescription:DisplayText(@"Projector", @"Проектор")];
     return image;
 }
 
@@ -117,7 +118,7 @@ static NSImage *projectorImage(void) {
         _separator.boxType = NSBoxSeparator;
         [_separator setAccessibilityElement:NO];
         [self addSubview:_separator];
-        NSString *kind = monitor.isProjector ? @"Проектор" : @"Монитор";
+        NSString *kind = monitor.isProjector ? DisplayText(@"Projector", @"Проектор") : DisplayText(@"Monitor", @"Монитор");
         _icon = displayIcon(@"display", kind);
         if (monitor.isProjector) _icon.image = projectorImage();
         [self addSubview:_icon];
@@ -216,9 +217,9 @@ static const CGFloat TipHeight = 7;
     self.bus = dispatch_queue_create("local.deemmer.display", DISPATCH_QUEUE_SERIAL);
     self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
     NSStatusBarButton *button = self.item.button;
-    NSImage *sun = [NSImage imageWithSystemSymbolName:@"sun.max" accessibilityDescription:@"Яркость дисплеев"];
+    NSImage *sun = [NSImage imageWithSystemSymbolName:@"sun.max" accessibilityDescription:DisplayText(@"Display brightness", @"Яркость дисплеев")];
     if (sun) button.image = sun; else button.title = @"☀";
-    button.toolTip = @"Deemmer — яркость дисплеев";
+    button.toolTip = DisplayText(@"Deemmer — display brightness", @"Deemmer — яркость дисплеев");
     button.target = self;
     button.action = @selector(toggle:);
 
@@ -227,12 +228,12 @@ static const CGFloat TipHeight = 7;
     self.builtinRow = [[NSView alloc] initWithFrame:NSMakeRect(0,0,PanelWidth,RowHeight)];
     self.builtinRow.hidden = YES;
     [content addSubview:self.builtinRow];
-    NSImageView *macIcon = displayIcon(@"laptopcomputer", @"Встроенный дисплей Mac");
+    NSImageView *macIcon = displayIcon(@"laptopcomputer", DisplayText(@"Built-in Mac display", @"Встроенный дисплей Mac"));
     [self.builtinRow addSubview:macIcon];
     self.builtinSlider = [BrightnessSlider sliderWithValue:0 minValue:0 maxValue:100 target:self action:@selector(adjustBuiltin:)];
     self.builtinSlider.continuous = YES;
     self.builtinSlider.previewAction = @selector(previewBuiltin:);
-    [self.builtinSlider setAccessibilityLabel:@"Яркость встроенного дисплея, в процентах"];
+    [self.builtinSlider setAccessibilityLabel:DisplayText(@"Built-in display brightness, percent", @"Яркость встроенного дисплея, в процентах")];
     [self.builtinRow addSubview:self.builtinSlider];
     self.builtinValue = [NSTextField labelWithString:@"—"];
     self.builtinValue.font = [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular];
@@ -244,7 +245,7 @@ static const CGFloat TipHeight = 7;
     self.status.font = [NSFont systemFontOfSize:11];
     self.status.textColor = NSColor.secondaryLabelColor;
     [content addSubview:self.status];
-    self.retry = [NSButton buttonWithTitle:@"Повторить" target:self action:@selector(refresh:)];
+    self.retry = [NSButton buttonWithTitle:DisplayText(@"Retry", @"Повторить") target:self action:@selector(refresh:)];
     self.retry.frame = NSMakeRect(12,5,100,26);
     self.retry.hidden = YES;
     [content addSubview:self.retry];
@@ -261,7 +262,7 @@ static const CGFloat TipHeight = 7;
     self.panel.releasedWhenClosed = NO;
     self.panel.level = NSPopUpMenuWindowLevel;
     self.panel.collectionBehavior = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorFullScreenAuxiliary;
-    self.panel.accessibilityLabel = @"Яркость дисплеев";
+    self.panel.accessibilityLabel = DisplayText(@"Display brightness", @"Яркость дисплеев");
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(screensChanged:)
         name:NSApplicationDidChangeScreenParametersNotification object:nil];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(screensChanged:)
@@ -273,7 +274,7 @@ static const CGFloat TipHeight = 7;
     if (event.type == NSEventTypeRightMouseUp || (event.modifierFlags & NSEventModifierFlagControl)) {
         [self.panel close];
         NSMenu *menu = [NSMenu new];
-        [menu addItemWithTitle:@"Выход" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
+        [menu addItemWithTitle:DisplayText(@"Quit", @"Выход") action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
         [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMinY(self.item.button.bounds))
                                inView:self.item.button];
         return;
@@ -283,10 +284,16 @@ static const CGFloat TipHeight = 7;
     [self showPanelAt:self.item.button];
 }
 
+- (NSRect)anchorScreenRect {
+    NSView *anchor = self.anchor;
+    if (!anchor.window) return NSZeroRect;
+    return [anchor.window convertRectToScreen:[anchor convertRect:anchor.bounds toView:nil]];
+}
+
 - (void)positionPanel {
     NSView *anchor = self.anchor;
     if (!anchor.window) return;
-    NSRect button = [anchor.window convertRectToScreen:[anchor convertRect:anchor.bounds toView:nil]];
+    NSRect button = self.anchorScreenRect;
     NSRect screen = anchor.window.screen.frame;
     NSSize size = self.panel.frame.size;
     CGFloat x = MIN(MAX(NSMidX(button) - size.width / 2, NSMinX(screen)), NSMaxX(screen) - size.width);
@@ -304,10 +311,12 @@ static const CGFloat TipHeight = 7;
     NSEventMask clicks = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
     __weak BrightnessPanel *owner = self;
     self.outsideClick = [NSEvent addGlobalMonitorForEventsMatchingMask:clicks handler:^(__unused NSEvent *event) {
-        [owner.panel close];
+        // The menu bar can deliver the press globally before the button handles release.
+        if (!NSPointInRect(NSEvent.mouseLocation, owner.anchorScreenRect)) [owner.panel close];
     }];
     self.localClick = [NSEvent addLocalMonitorForEventsMatchingMask:clicks handler:^NSEvent *(NSEvent *event) {
-        if (event.window != owner.panel && event.window != owner.anchor.window) [owner.panel close];
+        if (event.window != owner.panel && !NSPointInRect(NSEvent.mouseLocation, owner.anchorScreenRect))
+            [owner.panel close];
         return event;
     }];
     [self.brightnessTimer invalidate];
@@ -388,7 +397,7 @@ static const CGFloat TipHeight = 7;
     if (self.builtinSlider.doubleValue != percent) self.builtinSlider.doubleValue = percent;
     NSString *label = available ? [NSString stringWithFormat:@"%ld%%", lround(percent)] : @"—";
     if (![self.builtinValue.stringValue isEqualToString:label]) self.builtinValue.stringValue = label;
-    self.builtinValue.toolTip = available ? nil : @"Не удалось прочитать яркость встроенного дисплея.";
+    self.builtinValue.toolTip = available ? nil : DisplayText(@"Could not read the built-in display brightness.", @"Не удалось прочитать яркость встроенного дисплея.");
 }
 
 - (void)previewBuiltin:(NSSlider *)slider {
@@ -400,7 +409,7 @@ static const CGFloat TipHeight = 7;
     [self refreshBuiltin];
     if (!sent && self.builtinSlider.enabled) {
         self.builtinValue.stringValue = @"!";
-        self.builtinValue.toolTip = @"Не удалось изменить яркость встроенного дисплея.";
+        self.builtinValue.toolTip = DisplayText(@"Could not change the built-in display brightness.", @"Не удалось изменить яркость встроенного дисплея.");
     }
     [self layoutPanel];
 }
@@ -438,7 +447,7 @@ static const CGFloat TipHeight = 7;
     [self refreshBuiltin];
     for (MonitorRow *row in self.rows) row.slider.enabled = NO;
     self.discoveryFailed = NO;
-    self.status.stringValue = self.rows.count ? @"" : @"Поиск мониторов…";
+    self.status.stringValue = self.rows.count ? @"" : DisplayText(@"Looking for monitors…", @"Поиск мониторов…");
     [self layoutPanel];
     dispatch_async(self.bus, ^{
         if (ticket != self.generation || session != self.pollSession) return;
@@ -456,10 +465,10 @@ static const CGFloat TipHeight = 7;
                 if (![monitor matchesMonitor:row.monitor] || monitor.isProjector != row.monitor.isProjector)
                     row = [[MonitorRow alloc] initWithMonitor:monitor target:self];
                 NSString *title = monitors.count == 1 ? monitor.name :
-                    [NSString stringWithFormat:@"%@ · %@ %lu",monitor.name,monitor.isProjector ? @"проектор" : @"монитор",(unsigned long)rows.count + 1];
+                    [NSString stringWithFormat:@"%@ · %@ %lu",monitor.name,monitor.isProjector ? DisplayText(@"projector", @"проектор") : DisplayText(@"monitor", @"монитор"),(unsigned long)rows.count + 1];
                 row.icon.toolTip = title;
                 row.slider.toolTip = title;
-                [row.slider setAccessibilityLabel:[@"Яркость: " stringByAppendingString:title]];
+                [row.slider setAccessibilityLabel:[DisplayText(@"Brightness: ", @"Яркость: ") stringByAppendingString:title]];
                 if (!row.superview) [self.surface addSubview:row];
                 [rows addObject:row];
             }
@@ -470,7 +479,7 @@ static const CGFloat TipHeight = 7;
             self.discoveryFailed = error != nil;
             self.status.stringValue = error ?: @"";
             if (!error && !monitors.count && !self.builtinID) {
-                self.status.stringValue = @"Подключите монитор и выведите его из сна.";
+                self.status.stringValue = DisplayText(@"Connect a monitor and wake it from sleep.", @"Подключите монитор и выведите его из сна.");
                 self.discoveryFailed = YES;
             }
             for (MonitorRow *row in self.rows) [self transact:row request:-1];
@@ -527,13 +536,13 @@ static const CGFloat TipHeight = 7;
                 row.slider.doubleValue = actual;
                 row.valueLabel.stringValue = [NSString stringWithFormat:@"%u%%",actual];
                 if (request >= 0 && labs(request - (NSInteger)actual) > 1)
-                    row.message.stringValue = @"Показано значение, которое вернул монитор.";
+                    row.message.stringValue = DisplayText(@"Showing the brightness reported by the monitor.", @"Показано значение, которое вернул монитор.");
             } else {
                 if (request >= 0) row.lastRequest = @(request);
                 row.slider.doubleValue = row.lastRequest ? row.lastRequest.doubleValue : 50;
                 row.valueLabel.stringValue = row.lastRequest ? [NSString stringWithFormat:@"%@%%",row.lastRequest] : @"—";
-                row.message.stringValue = row.lastRequest ? @"Показан отправленный уровень. Ответа от монитора нет."
-                    : @"Монитор не сообщил яркость. Проверьте DDC/CI или попробуйте ползунок.";
+                row.message.stringValue = row.lastRequest ? DisplayText(@"Showing the requested brightness. The monitor did not respond.", @"Показан отправленный уровень. Ответа от монитора нет.")
+                    : DisplayText(@"The monitor did not report its brightness. Check DDC/CI or try the slider.", @"Монитор не сообщил яркость. Проверьте DDC/CI или попробуйте ползунок.");
             }
             [self layoutPanel];
         });

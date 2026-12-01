@@ -1,3 +1,4 @@
+#import "Language.h"
 #import "Monitor.h"
 #import <IOKit/IOKitLib.h>
 #import <unistd.h>
@@ -56,7 +57,7 @@ static NSString *edidName(CFDataRef edid) {
         name = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
         if (name.length) return name;
     }
-    return @"Монитор";
+    return DisplayText(@"Monitor", @"Монитор");
 }
 
 // DisplayID 1.x Display Device Data Block, display operating mode (VESA).
@@ -116,7 +117,7 @@ static ExternalMonitor *describeMonitor(io_service_t entry, CFTypeRef port, BOOL
         NSDictionary *product = findProduct(entry);
         id name = product[@"ProductName"];
         if ([name isKindOfClass:NSString.class] && [name length]) monitor.name = name;
-        else if ([product[@"ProductID"] isKindOfClass:NSNumber.class]) monitor.name = @"Монитор";
+        else if ([product[@"ProductID"] isKindOfClass:NSNumber.class]) monitor.name = DisplayText(@"Monitor", @"Монитор");
         monitor.identity = product;
     }
     if (classify && !monitor.projector) monitor.projector = projectorName(monitor.name);
@@ -126,12 +127,12 @@ static ExternalMonitor *describeMonitor(io_service_t entry, CFTypeRef port, BOOL
 NSArray<ExternalMonitor *> *FindExternalMonitors(NSString **error) {
     *error = nil;
     if (!IOAVServiceCreateWithService || !IOAVServiceReadI2C || !IOAVServiceWriteI2C) {
-        *error = @"Эта версия macOS не предоставляет интерфейс дисплея.";
+        *error = DisplayText(@"This version of macOS does not provide the display interface.", @"Эта версия macOS не предоставляет интерфейс дисплея.");
         return @[];
     }
     io_iterator_t it = IO_OBJECT_NULL;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("DCPAVServiceProxy"), &it) != KERN_SUCCESS) {
-        *error = @"Не удалось получить список подключённых дисплеев.";
+        *error = DisplayText(@"Could not list connected displays.", @"Не удалось получить список подключённых дисплеев.");
         return @[];
     }
     NSMutableArray *monitors = [NSMutableArray array];
@@ -178,7 +179,7 @@ static NSString *getLevel(CFTypeRef port, Luminance *level, unsigned *variant, B
                     *variant = attempt;
                     return nil;
                 }
-                if (parsed == ReplyUnsupported) return @"Монитор не поддерживает управление яркостью по DDC/CI.";
+                if (parsed == ReplyUnsupported) return DisplayText(@"This monitor does not support DDC/CI brightness control.", @"Монитор не поддерживает управление яркостью по DDC/CI.");
                 static const uint8_t empty[11] = {0};
                 BOOL nullReply = reply[0] == 0x6e && reply[1] == 0x80 && checksum(0x50, reply, 3) == 0;
                 if (nullReply || memcmp(reply, empty, sizeof(empty)) == 0) silent = YES;
@@ -188,15 +189,15 @@ static NSString *getLevel(CFTypeRef port, Luminance *level, unsigned *variant, B
             }
         }
         if (status == kIOReturnNoDevice || status == kIOReturnOffline)
-            return @"Монитор отключён или находится в режиме сна.";
+            return DisplayText(@"The monitor is disconnected or asleep.", @"Монитор отключён или находится в режиме сна.");
         if (status != kIOReturnSuccess) lastError = status;
         if (current && !current()) return nil;
         if (!polling) usleep(20000);
     }
     // Some controllers accept SET even when GET is silent.
-    if (malformed) return @"Некорректный ответ DDC/CI. Проверьте подключение.";
+    if (malformed) return DisplayText(@"Invalid DDC/CI response. Check the connection.", @"Некорректный ответ DDC/CI. Проверьте подключение.");
     if (silent) return nil;
-    return [NSString stringWithFormat:@"Ошибка обмена с монитором (0x%08x).", (unsigned)lastError];
+    return [NSString stringWithFormat:DisplayText(@"Monitor communication error (0x%08x).", @"Ошибка обмена с монитором (0x%08x)."), (unsigned)lastError];
 }
 
 @implementation ExternalMonitor
@@ -220,7 +221,7 @@ static NSString *getLevel(CFTypeRef port, Luminance *level, unsigned *variant, B
 - (NSString *)readLevel:(Luminance *)level polling:(BOOL)polling current:(BOOL (^)(void))current {
     *level = (Luminance){0};
     CFTypeRef port = [self copyPort];
-    if (!port) return @"Канал монитора недоступен. Проверьте подключение.";
+    if (!port) return DisplayText(@"The monitor is unavailable. Check the connection.", @"Канал монитора недоступен. Проверьте подключение.");
     NSString *error = getLevel(port, level, &_readVariant, polling, current);
     CFRelease(port);
     return error;
@@ -228,9 +229,9 @@ static NSString *getLevel(CFTypeRef port, Luminance *level, unsigned *variant, B
 
 - (NSString *)setPercent:(unsigned)percent maximum:(uint16_t)knownMaximum level:(Luminance *)level current:(BOOL (^)(void))current {
     *level = (Luminance){0};
-    if (percent > 100) return @"Значение яркости вне диапазона.";
+    if (percent > 100) return DisplayText(@"Brightness is out of range.", @"Значение яркости вне диапазона.");
     CFTypeRef port = [self copyPort];
-    if (!port) return @"Подключение изменилось. Проверьте подключение.";
+    if (!port) return DisplayText(@"The monitor connection changed. Check the connection.", @"Подключение изменилось. Проверьте подключение.");
     NSString *error = nil;
     // Some monitors accept Set VCP without reporting their scale.
     Luminance scale = {0, knownMaximum ? knownMaximum : 100};
@@ -241,10 +242,10 @@ static NSString *getLevel(CFTypeRef port, Luminance *level, unsigned *variant, B
         usleep(100000);
         if (current()) {
             NSString *readError = getLevel(port, level, &_readVariant, NO, current);
-            if (readError) error = [@"Команда отправлена. " stringByAppendingString:readError];
+            if (readError) error = [DisplayText(@"Command sent. ", @"Команда отправлена. ") stringByAppendingString:readError];
         }
     } else {
-        error = [NSString stringWithFormat:@"Не удалось передать команду монитору (0x%08x).", (unsigned)result];
+        error = [NSString stringWithFormat:DisplayText(@"Could not send the command to the monitor (0x%08x).", @"Не удалось передать команду монитору (0x%08x)."), (unsigned)result];
     }
     CFRelease(port);
     return error;
