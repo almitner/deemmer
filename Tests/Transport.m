@@ -54,9 +54,9 @@ int main(void) {
         assert(!getLevel(NULL, &level, &variant, NO, nil) && level.current == 43 && level.maximum == 100);
         response[3] = 1;
         response[10] = checksum(0x50, response, 10);
-        assert([getLevel(NULL, &level, &variant, NO, nil) containsString:@"не поддерживает"]);
+        assert([getLevel(NULL, &level, &variant, NO, nil) containsString:DisplayText(@"does not support", @"не поддерживает")]);
         response[10] ^= 1;
-        assert([getLevel(NULL, &level, &variant, NO, nil) containsString:@"Некорректный"]);
+        assert([getLevel(NULL, &level, &variant, NO, nil) containsString:DisplayText(@"Invalid", @"Некорректный")]);
         readStatus = kIOReturnTimeout;
         assert(!getLevel(NULL, &level, &variant, NO, nil));
         readStatus = kIOReturnOffline;
