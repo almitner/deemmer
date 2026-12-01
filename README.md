@@ -1,15 +1,25 @@
-# Deemmer
+# <picture><img align="absmiddle" src="docs/deemmer-heading.png" width="48" height="54" alt=""></picture> Deemmer
 
-**[Скачать для Mac (.dmg)](https://github.com/almitner/deemmer/releases/download/v1.3/Deemmer-1.3-arm64.dmg)**
+**[Download for Mac (.dmg)](https://github.com/almitner/deemmer/releases/download/v1.3/Deemmer-1.3-arm64.dmg)**
+
+Adjust the brightness of external monitors and projectors right from your Mac’s menu bar. One slider per screen. No more feeling around for buttons or hunting for the remote!
+
+Deemmer is a lightweight, open-source app for Apple silicon Macs running macOS 13 or later. It works with monitors and projectors that support DDC/CI (available on many modern models).
+
+## Installation
+
+Open the downloaded DMG, drag **Deemmer** to **Applications**, and open it. Click the sun in the menu bar to see the brightness sliders.
+
+---
+
+**[Скачать для Mac](https://github.com/almitner/deemmer/releases/download/v1.3/Deemmer-1.3-arm64.dmg)**
 
 Меняйте яркость внешних мониторов и проекторов прямо из строки меню вашего Mac. Каждому экрану — свой ползунок. Больше не нужно нащупывать кнопки или искать пульт!
 
-Deemmer — лёгкое приложение с открытым исходным кодом.
+Deemmer — лёгкое приложение с открытым исходным кодом. Подходит для Mac с Apple Silicon и macOS 13 или новее. Работает с мониторами и проекторами с поддержкой DDC/CI (есть у многих современных моделей).
 
 ## Установка
 
 Откройте скачанный DMG, перетащите **Deemmer** в папку **«Программы»** и запустите. Нажмите на солнце в строке меню, чтобы открыть ползунки яркости.
 
-Подходит для Mac с Apple Silicon и macOS 13 или новее. Работает с мониторами и проекторами с поддержкой DDC/CI (есть у многих современных моделей).
-
-[Лицензия MIT](LICENSE)
+[MIT License](LICENSE)
