@@ -1,6 +1,6 @@
 # <picture><img align="absmiddle" src="docs/deemmer-heading.png" width="48" height="54" alt=""></picture> Deemmer
 
-**[Download for Mac (.dmg)](https://github.com/almitner/deemmer/releases/download/v1.3/Deemmer-1.3-arm64.dmg)**
+**[Download for Mac (.dmg)](https://github.com/almitner/deemmer/releases/download/v1.4/Deemmer-1.4-arm64.dmg)**
 
 Adjust the brightness of external monitors and projectors right from your Mac’s menu bar. One slider per screen. No more feeling around for buttons or hunting for the remote!
 
@@ -14,7 +14,7 @@ Open the downloaded DMG, drag **Deemmer** to **Applications**, and open it. Clic
 
 ---
 
-**[Скачать для Mac](https://github.com/almitner/deemmer/releases/download/v1.3/Deemmer-1.3-arm64.dmg)**
+**[Скачать для Mac](https://github.com/almitner/deemmer/releases/download/v1.4/Deemmer-1.4-arm64.dmg)**
 
 Меняйте яркость внешних мониторов и проекторов прямо из строки меню вашего Mac. Каждому экрану — свой ползунок. Больше не нужно нащупывать кнопки или искать пульт!
 
