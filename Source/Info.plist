@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.alex.deemmer</string>
+<key>CFBundleName</key><string>Deemmer</string>
+<key>CFBundleDisplayName</key><string>Deemmer</string>
+<key>CFBundleExecutable</key><string>Deemmer</string>
+<key>CFBundleIconFile</key><string>Deemmer.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleDevelopmentRegion</key><string>ru</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>1.3</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
