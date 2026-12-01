@@ -28,16 +28,28 @@ static NSImageView *displayIcon(NSString *symbol, NSString *label) {
     return icon;
 }
 
-// Use a single template so the fill, outline and play mark share the row tint.
-static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
-    NSImage *outline = [[NSImage imageWithSystemSymbolName:@"play.rectangle" accessibilityDescription:nil]
-        imageWithSymbolConfiguration:configuration];
-    NSImage *fill = [[NSImage imageWithSystemSymbolName:@"play.rectangle.fill" accessibilityDescription:nil]
-        imageWithSymbolConfiguration:configuration];
-    if (!outline || !fill) return outline;
-    NSImage *image = [NSImage imageWithSize:outline.size flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        [fill drawInRect:rect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.30];
-        [outline drawInRect:rect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
+static NSImage *projectorImage(void) {
+    NSImage *image = [NSImage imageWithSize:NSMakeSize(21, 17) flipped:NO drawingHandler:^BOOL(NSRect __unused rect) {
+        const CGFloat centerX = 10;
+        NSBezierPath *screen = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(centerX - 7.7, 5, 15.4, 9.5)
+                                                               xRadius:1 yRadius:1];
+        [[NSColor colorWithWhite:0 alpha:0.30] setFill];
+        [screen fill];
+        [NSColor.blackColor setStroke];
+        screen.lineWidth = 1.1;
+        [screen stroke];
+
+        NSBezierPath *roller = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(centerX - 9.25, 13.9, 18.5, 1.5)
+                                                               xRadius:1 yRadius:1];
+        [NSColor.blackColor setFill];
+        [roller fill];
+
+        NSBezierPath *pull = [NSBezierPath bezierPath];
+        [pull moveToPoint:NSMakePoint(centerX, 5)];
+        [pull lineToPoint:NSMakePoint(centerX, 3.2)];
+        [pull appendBezierPathWithOvalInRect:NSMakeRect(centerX - 1.15, 0.9, 2.3, 2.3)];
+        pull.lineWidth = 1.1;
+        [pull stroke];
         return YES;
     }];
     image.template = YES;
@@ -107,7 +119,7 @@ static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
         [self addSubview:_separator];
         NSString *kind = monitor.isProjector ? @"Проектор" : @"Монитор";
         _icon = displayIcon(@"display", kind);
-        if (monitor.isProjector) _icon.image = projectorImage(_icon.symbolConfiguration) ?: _icon.image;
+        if (monitor.isProjector) _icon.image = projectorImage();
         [self addSubview:_icon];
         _slider = [BrightnessSlider sliderWithValue:50 minValue:0 maxValue:100 target:target action:@selector(adjust:)];
         _slider.continuous = YES;
@@ -137,13 +149,53 @@ static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
     self.frame = NSMakeRect(0,y,PanelWidth,RowHeight + gap + extra);
     self.message.frame = NSMakeRect(12,gap + 2,200,MAX(0, extra - 4));
     alignControls(self.icon, self.slider, self.valueLabel, gap + extra);
+    if (self.monitor.isProjector) self.icon.frame = NSOffsetRect(self.icon.frame, 0, -1);
     return NSMaxY(self.frame);
 }
 @end
 
-@interface BrightnessPanel : NSObject <NSApplicationDelegate, NSPopoverDelegate>
+static const CGFloat TipHeight = 7;
+
+@interface PanelSurface : NSView
+@property CGFloat tipX;
+@end
+
+@implementation PanelSurface
+- (void)drawRect:(NSRect)dirty {
+    NSRect body = self.bounds;
+    body.size.height -= TipHeight;
+    CGFloat x = self.tipX, y = NSMaxY(body);
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:body xRadius:16 yRadius:16];
+    NSBezierPath *tip = [NSBezierPath bezierPath];
+    [tip moveToPoint:NSMakePoint(x - 9,y - 1)];
+    [tip curveToPoint:NSMakePoint(x - 2,y + 5.5) controlPoint1:NSMakePoint(x - 6,y) controlPoint2:NSMakePoint(x - 4,y + 4)];
+    [tip curveToPoint:NSMakePoint(x + 2,y + 5.5) controlPoint1:NSMakePoint(x - 1,y + 7.5) controlPoint2:NSMakePoint(x + 1,y + 7.5)];
+    [tip curveToPoint:NSMakePoint(x + 9,y - 1) controlPoint1:NSMakePoint(x + 4,y + 4) controlPoint2:NSMakePoint(x + 6,y)];
+    [tip closePath];
+    // Fill the union in a single opaque color in either system appearance.
+    BOOL dark = [[self.effectiveAppearance bestMatchFromAppearancesWithNames:
+        @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqual:NSAppearanceNameDarkAqua];
+    [[NSColor colorWithSRGBRed:dark ? .115 : .96 green:dark ? .115 : .96
+                          blue:dark ? .12 : .97 alpha:1] setFill];
+    [path fill];
+    [tip fill];
+}
+@end
+
+@interface MenuPanel : NSPanel
+@end
+@implementation MenuPanel
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (void)cancelOperation:(id)sender { [self close]; }
+@end
+
+@interface BrightnessPanel : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property(strong) NSStatusItem *item;
-@property(strong) NSPopover *panel;
+@property(strong) MenuPanel *panel;
+@property(strong) PanelSurface *surface;
+@property(weak) NSView *anchor;
+@property(strong) id outsideClick;
+@property(strong) id localClick;
 @property(copy) NSArray<MonitorRow *> *rows;
 @property(strong) NSTextField *status;
 @property(strong) NSButton *retry;
@@ -171,7 +223,7 @@ static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
     button.action = @selector(toggle:);
 
     [button sendActionOn:NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp];
-    NSView *content = [[NSView alloc] initWithFrame:NSMakeRect(0,0,PanelWidth,40)];
+    PanelSurface *content = [[PanelSurface alloc] initWithFrame:NSMakeRect(0,0,PanelWidth,40)];
     self.builtinRow = [[NSView alloc] initWithFrame:NSMakeRect(0,0,PanelWidth,RowHeight)];
     self.builtinRow.hidden = YES;
     [content addSubview:self.builtinRow];
@@ -196,12 +248,20 @@ static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
     self.retry.frame = NSMakeRect(12,5,100,26);
     self.retry.hidden = YES;
     [content addSubview:self.retry];
-    NSViewController *vc = [NSViewController new];
-    vc.view = content;
-    self.panel = [NSPopover new];
-    self.panel.contentViewController = vc;
+    self.surface = content;
+    self.panel = [[MenuPanel alloc] initWithContentRect:content.bounds
+        styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+        backing:NSBackingStoreBuffered defer:NO];
+    self.panel.contentView = content;
     self.panel.delegate = self;
-    self.panel.behavior = NSPopoverBehaviorTransient;
+    self.panel.backgroundColor = NSColor.clearColor;
+    self.panel.opaque = NO;
+    self.panel.hasShadow = YES;
+    self.panel.hidesOnDeactivate = NO;
+    self.panel.releasedWhenClosed = NO;
+    self.panel.level = NSPopUpMenuWindowLevel;
+    self.panel.collectionBehavior = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorFullScreenAuxiliary;
+    self.panel.accessibilityLabel = @"Яркость дисплеев";
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(screensChanged:)
         name:NSApplicationDidChangeScreenParametersNotification object:nil];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(screensChanged:)
@@ -211,33 +271,65 @@ static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
 - (void)toggle:(id)sender {
     NSEvent *event = NSApp.currentEvent;
     if (event.type == NSEventTypeRightMouseUp || (event.modifierFlags & NSEventModifierFlagControl)) {
-        [self.panel performClose:sender];
+        [self.panel close];
         NSMenu *menu = [NSMenu new];
         [menu addItemWithTitle:@"Выход" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
         [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMinY(self.item.button.bounds))
                                inView:self.item.button];
         return;
     }
-    if (self.panel.shown) { [self.panel performClose:sender]; return; }
+    if (self.panel.visible) { [self.panel close]; return; }
     [self refresh:sender];
-    [self.panel showRelativeToRect:self.item.button.bounds ofView:self.item.button preferredEdge:NSRectEdgeMinY];
+    [self showPanelAt:self.item.button];
 }
 
-- (void)popoverDidShow:(NSNotification *)notification {
+- (void)positionPanel {
+    NSView *anchor = self.anchor;
+    if (!anchor.window) return;
+    NSRect button = [anchor.window convertRectToScreen:[anchor convertRect:anchor.bounds toView:nil]];
+    NSRect screen = anchor.window.screen.frame;
+    NSSize size = self.panel.frame.size;
+    CGFloat x = MIN(MAX(NSMidX(button) - size.width / 2, NSMinX(screen)), NSMaxX(screen) - size.width);
+    self.surface.tipX = MIN(MAX(NSMidX(button) - x, 12), size.width - 12);
+    self.surface.needsDisplay = YES;
+    [self.panel setFrameTopLeftPoint:NSMakePoint(x, NSMinY(button))];
+}
+
+- (void)showPanelAt:(NSView *)anchor {
+    if (self.panel.visible || !anchor.window) return;
+    self.anchor = anchor;
+    [self positionPanel];
+    [self.panel makeKeyAndOrderFront:nil];
+    [self.item.button highlight:YES];
+    NSEventMask clicks = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
+    __weak BrightnessPanel *owner = self;
+    self.outsideClick = [NSEvent addGlobalMonitorForEventsMatchingMask:clicks handler:^(__unused NSEvent *event) {
+        [owner.panel close];
+    }];
+    self.localClick = [NSEvent addLocalMonitorForEventsMatchingMask:clicks handler:^NSEvent *(NSEvent *event) {
+        if (event.window != owner.panel && event.window != owner.anchor.window) [owner.panel close];
+        return event;
+    }];
     [self.brightnessTimer invalidate];
     self.brightnessTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self
         selector:@selector(pollBrightness:) userInfo:nil repeats:YES];
     self.brightnessTimer.tolerance = 0.05;
 }
 
-- (void)popoverWillClose:(NSNotification *)notification {
+- (void)windowWillClose:(NSNotification *)notification {
+    if (self.localClick) [NSEvent removeMonitor:self.localClick];
+    if (self.outsideClick) [NSEvent removeMonitor:self.outsideClick];
+    self.localClick = nil;
+    self.outsideClick = nil;
+    self.anchor = nil;
+    [self.item.button highlight:NO];
     [self.brightnessTimer invalidate];
     self.brightnessTimer = nil;
     self.pollSession++;
 }
 
 - (void)pollBrightness:(NSTimer *)timer {
-    if (!self.panel.shown) return;
+    if (!self.panel.visible) return;
     if (self.builtinID && !self.builtinSlider.trackingDrag)
         [self updateBuiltinValue];
     NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
@@ -279,7 +371,7 @@ static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
         row.lastRequest = nil;
         row.slider.enabled = NO;
     }
-    if (self.panel.shown) [self refresh:nil];
+    if (self.panel.visible) [self refresh:nil];
 }
 
 - (void)refreshBuiltin {
@@ -332,7 +424,12 @@ static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
         row.separator.hidden = self.builtinRow.hidden && row == self.rows.lastObject;
         y = [row placeAt:y];
     }
-    self.panel.contentSize = NSMakeSize(PanelWidth, MAX(40,y + TopInset));
+    NSSize size = NSMakeSize(PanelWidth, MAX(40,y + TopInset) + TipHeight);
+    if (!NSEqualSizes(size, self.panel.frame.size)) {
+        [self.panel setContentSize:size];
+        [self.panel invalidateShadow];
+    }
+    if (self.panel.visible) [self positionPanel];
 }
 
 - (void)refresh:(id)sender {
@@ -363,7 +460,7 @@ static NSImage *projectorImage(NSImageSymbolConfiguration *configuration) {
                 row.icon.toolTip = title;
                 row.slider.toolTip = title;
                 [row.slider setAccessibilityLabel:[@"Яркость: " stringByAppendingString:title]];
-                if (!row.superview) [self.panel.contentViewController.view addSubview:row];
+                if (!row.superview) [self.surface addSubview:row];
                 [rows addObject:row];
             }
             for (MonitorRow *oldRow in self.rows) {
