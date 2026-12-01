@@ -4,6 +4,8 @@
 
 Adjust the brightness of external monitors and projectors right from your Mac’s menu bar. One slider per screen. No more feeling around for buttons or hunting for the remote!
 
+<p><img src="docs/deemmer-menu.png" width="264" alt="Deemmer: projector 80%, external monitor 55%, MacBook 30%"></p>
+
 Deemmer is a lightweight, open-source app for Apple silicon Macs running macOS 13 or later. It works with monitors and projectors that support DDC/CI (available on many modern models).
 
 ## Installation
