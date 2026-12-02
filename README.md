@@ -2,7 +2,7 @@
 
 **[Download for Mac (.dmg)](https://github.com/almitner/deemmer/releases/download/v1.4/Deemmer-1.4-arm64.dmg)**
 
-Adjust the brightness of external monitors and projectors right from your Mac’s menu bar. One slider per screen. No more feeling around for buttons or hunting for the remote!
+Adjust the brightness of external monitors and projectors right from your Mac’s menu bar. One slider per screen. No more fumbling for buttons under your monitor or hunting for the projector remote!
 
 <p><img src="docs/deemmer-menu-bar-bordered.png" width="281" alt="Deemmer: projector 37%, external monitor 83%, MacBook 56%"></p>
 
